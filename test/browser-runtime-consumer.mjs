@@ -1,7 +1,8 @@
-import { createReadStream, existsSync } from "node:fs";
-import { createServer } from "node:http";
-import { extname, normalize, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const consumerDirectory = process.argv[2];
@@ -11,11 +12,19 @@ if (!consumerDirectory) {
     throw new Error("Usage: node test/browser-runtime-consumer.mjs <consumer-directory>");
 }
 
-const mimeTypes = {
-    ".html": "text/html; charset=utf-8",
-    ".js": "text/javascript; charset=utf-8",
-    ".map": "application/json; charset=utf-8",
-};
+const packagePath = "node_modules/@cristiansantana/chile-rut/dist";
+const packageDirectory = resolve(consumerDirectory, packagePath);
+const assets = new Map([
+    ["/", { path: resolve(testDirectory, "browser-runtime-consumer.html"), contentType: "text/html; charset=utf-8" }],
+    [
+        `/${packagePath}/index.js`,
+        { path: resolve(packageDirectory, "index.js"), contentType: "text/javascript; charset=utf-8" },
+    ],
+    [
+        `/${packagePath}/index.js.map`,
+        { path: resolve(packageDirectory, "index.js.map"), contentType: "application/json; charset=utf-8" },
+    ],
+]);
 
 const browserCandidates = [
     process.env.CHROME_BIN,
@@ -35,7 +44,6 @@ const runBrowser = (url) =>
         const browserProcess = spawn(browser, [
             "--headless=new",
             "--disable-gpu",
-            "--no-sandbox",
             "--virtual-time-budget=1000",
             "--dump-dom",
             url,
@@ -63,30 +71,22 @@ const runBrowser = (url) =>
         });
     });
 
-const resolveRequestPath = (pathname) => {
-    if (pathname === "/") return resolve(testDirectory, "browser-runtime-consumer.html");
-
-    const relativePath = normalize(decodeURIComponent(pathname)).replace(/^[/\\]+/, "");
-    const filePath = resolve(consumerDirectory, relativePath);
-
-    if (!filePath.startsWith(`${resolve(consumerDirectory)}/`)) return undefined;
-    return filePath;
-};
-
-const server = createServer((request, response) => {
-    const pathname = new URL(request.url, "http://127.0.0.1").pathname;
-    const filePath = resolveRequestPath(pathname);
-
-    if (!filePath || !existsSync(filePath)) {
+const server = createServer(async (request, response) => {
+    const asset = assets.get(request.url?.split("?", 1)[0]);
+    if (!asset) {
         response.writeHead(404).end();
         return;
     }
 
-    response.writeHead(200, { "content-type": mimeTypes[extname(filePath)] ?? "application/octet-stream" });
-    createReadStream(filePath).pipe(response);
+    try {
+        const content = await readFile(asset.path);
+        response.writeHead(200, { "content-type": asset.contentType }).end(content);
+    } catch (error) {
+        response.writeHead(error.code === "ENOENT" ? 404 : 500).end();
+    }
 });
 
-await new Promise((resolveServer) => server.listen(0, "127.0.0.1", resolveServer));
+await once(server.listen(0, "127.0.0.1"), "listening");
 
 try {
     const { port } = server.address();
