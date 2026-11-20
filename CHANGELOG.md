@@ -13,7 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- RUT and identifier inputs accept surrounding whitespace and are limited to 64 original characters and 9 significant identifier digits.
+- **Breaking change** in `validateRut`, `validateRutFormat`, `validateRutIdFormat`, and `getCheckDigit`. The original input is now limited to 64 characters, and the identifier can contain up to 9 significant digits after removing grouping separators and leading zeros. If either limit is exceeded, the validators return `false` and `getCheckDigit` throws an `Error`.
+- Complete RUTs and identifiers now accept surrounding whitespace.
+- Reorganized both READMEs around a quick start, a guide to choosing a function, and an API reference.
 
 ## [1.0.10] - 2026-09-21
 
