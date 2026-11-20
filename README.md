@@ -96,11 +96,17 @@ Validates the same syntax and modulo-11 check digit as `validateRut`. On success
 ```js
 import { parseRut } from "@cristiansantana/chile-rut";
 
-parseRut("00.012.345.678-5");
+parseRut(" 00.012.345.678-5 ");
 // { ok: true, id: "12345678", checkDigit: "5", canonical: "12345678-5" }
 ```
 
-On failure, it returns `{ ok: false, reason }`. The reason is `invalid_format` for non-string values or unsupported syntax, `zero_id` for an identifier consisting only of zeros, or `invalid_check_digit` for a modulo-11 mismatch.
+On failure, it returns `{ ok: false, reason }` with one of these values.
+
+- `input_too_long` for strings longer than 64 characters before trimming or validation.
+- `invalid_format` for non-string values or unsupported syntax.
+- `id_too_long` for a well-formed RUT whose identifier has more than 9 significant digits after removing grouping separators and leading zeros.
+- `zero_id` for an identifier consisting only of zeros.
+- `invalid_check_digit` for a modulo-11 mismatch.
 
 ### `formatRut(input, { style })`
 
@@ -116,7 +122,7 @@ formatRut("12.345.678-6", { style: "dotted" }); // null
 
 ### `getCheckDigit(rutId)`
 
-Calculates the modulo-11 check digit for a RUT identifier and returns it as a string. It throws an `Error` when the identifier has an unsupported format or consists only of zeros.
+Calculates the modulo-11 check digit for a RUT identifier and returns it as a string. It throws an `Error` when the identifier has an unsupported format, exceeds either length limit, or consists only of zeros.
 
 ```js
 getCheckDigit("12345678"); // "5"
@@ -127,7 +133,7 @@ getCheckDigit("0"); // throws
 
 ### `validateRut(rut)`
 
-Returns `true` when the complete RUT has a supported format and the correct check digit. It returns `false` for malformed RUTs, incorrect check digits and identifiers consisting only of zeros.
+Returns `true` when the complete RUT has a supported format and the correct check digit. It returns `false` for malformed RUTs, inputs exceeding either length limit, incorrect check digits and identifiers consisting only of zeros.
 
 ```js
 validateRut("12345678-5"); // true
@@ -138,7 +144,7 @@ validateRut("0-0"); // false
 
 ### `validateRutFormat(rut)`
 
-Checks syntax only. It does not calculate the check digit, so a value can have a valid format while not being a valid RUT.
+Checks the syntax and length limits of the complete RUT. Values such as `"0-0"` can pass this check and still fail `validateRut`.
 
 ```js
 validateRutFormat("12.345.678-5"); // true
@@ -148,7 +154,7 @@ validateRutFormat("0-0"); // true (syntactically valid)
 
 ### `validateRutIdFormat(rutId)`
 
-Checks whether an identifier uses a supported syntax. This is a format check only; `"0"` has a valid format even though `getCheckDigit("0")` throws.
+Checks whether an identifier uses a supported syntax and meets both length limits. `"0"` has a valid format and `getCheckDigit("0")` throws.
 
 ```js
 validateRutIdFormat("12345678"); // true
@@ -169,7 +175,7 @@ validateRutCheckDigitFormat("10"); // false
 
 ## Supported formats
 
-RUT identifiers can be unseparated or grouped consistently with dots or commas. Leading zeros are accepted and removed before calculating the check digit.
+RUT identifiers can be unseparated or grouped consistently with dots or commas. Complete RUTs and identifiers accept surrounding whitespace. Their original input is limited to 64 characters as measured by JavaScript's `length`, including whitespace, leading zeros and separators. The identifier may contain up to 9 significant digits after removing separators and leading zeros.
 
 ```text
 12345678
@@ -213,9 +219,10 @@ npm run test-coverage
 npm run build
 npm run smoke-test
 npm run package-check
+npm run audit
 ```
 
-`npm run check` also verifies the exact list of files that would be published. Before preparing a release, run `npm audit --audit-level=low`. CI builds the tarball once with Node.js 24, then installs and exercises that exact artifact, including its TypeScript declarations, on Node.js 16.14, 18, 20, 22, 24 and 26. It also imports and runs that artifact in a real headless browser. Publishing and tagging remain manual steps.
+`npm run check` also verifies the exact list of files that would be published. Publishing from the repository runs `npm run check` and `npm run audit` automatically. CI runs both commands, builds the tarball once with Node.js 24, then installs and exercises that exact artifact, including its TypeScript declarations, on Node.js 16.14, 18, 20, 22, 24 and 26. It also imports and runs that artifact in a real headless browser. Publishing and tagging remain manual steps.
 
 ## Project information
 

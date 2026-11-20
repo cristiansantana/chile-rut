@@ -2,9 +2,10 @@ import { createReadStream, existsSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, normalize, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const consumerDirectory = process.argv[2];
-const testDirectory = new URL(".", import.meta.url).pathname;
+const testDirectory = fileURLToPath(new URL(".", import.meta.url));
 
 if (!consumerDirectory) {
     throw new Error("Usage: node test/browser-runtime-consumer.mjs <consumer-directory>");

@@ -96,11 +96,17 @@ Comprueba la misma sintaxis y el mismo dígito verificador de módulo 11 que `va
 ```js
 import { parseRut } from "@cristiansantana/chile-rut";
 
-parseRut("00.012.345.678-5");
+parseRut(" 00.012.345.678-5 ");
 // { ok: true, id: "12345678", checkDigit: "5", canonical: "12345678-5" }
 ```
 
-Si el RUT es inválido, devuelve `{ ok: false, reason }`. El motivo es `invalid_format` para valores que no son cadenas o cuya sintaxis no se admite, `zero_id` para identificadores compuestos solo por ceros o `invalid_check_digit` si el dígito verificador no coincide.
+Si el RUT es inválido, devuelve `{ ok: false, reason }` con uno de estos motivos.
+
+- `input_too_long` para cadenas de más de 64 caracteres antes de quitar espacios o validar el formato.
+- `invalid_format` para valores que no son cadenas o cuya sintaxis no se admite.
+- `id_too_long` para un RUT con formato admitido cuyo identificador tiene más de 9 dígitos significativos tras quitar separadores y ceros iniciales.
+- `zero_id` para identificadores compuestos solo por ceros.
+- `invalid_check_digit` cuando el dígito verificador no coincide.
 
 ### `formatRut(input, { style })`
 
@@ -116,7 +122,7 @@ formatRut("12.345.678-6", { style: "dotted" }); // null
 
 ### `getCheckDigit(rutId)`
 
-Calcula el dígito verificador de módulo 11 para un identificador de RUT y lo devuelve como texto. Lanza un `Error` cuando el identificador tiene un formato no admitido o está compuesto únicamente por ceros.
+Calcula el dígito verificador de módulo 11 para un identificador de RUT y lo devuelve como texto. Lanza un `Error` cuando el identificador tiene un formato no admitido, supera algún límite de longitud o está compuesto únicamente por ceros.
 
 ```js
 getCheckDigit("12345678"); // "5"
@@ -127,7 +133,7 @@ getCheckDigit("0"); // lanza un error
 
 ### `validateRut(rut)`
 
-Devuelve `true` cuando el RUT completo tiene un formato admitido y el dígito verificador correcto. Devuelve `false` para RUT malformados, dígitos verificadores incorrectos e identificadores compuestos únicamente por ceros.
+Devuelve `true` cuando el RUT completo tiene un formato admitido y el dígito verificador correcto. Devuelve `false` para RUT malformados, entradas que superan algún límite de longitud, dígitos verificadores incorrectos e identificadores compuestos únicamente por ceros.
 
 ```js
 validateRut("12345678-5"); // true
@@ -138,7 +144,7 @@ validateRut("0-0"); // false
 
 ### `validateRutFormat(rut)`
 
-Comprueba solamente la sintaxis. No calcula el dígito verificador, por lo que un valor puede tener un formato válido sin ser un RUT válido.
+Comprueba la sintaxis y los límites de longitud del RUT completo. Un valor como `"0-0"` puede pasar esta comprobación y fallar en `validateRut`.
 
 ```js
 validateRutFormat("12.345.678-5"); // true
@@ -148,7 +154,7 @@ validateRutFormat("0-0"); // true (sintácticamente válido)
 
 ### `validateRutIdFormat(rutId)`
 
-Comprueba si un identificador usa una sintaxis admitida. Es solo una comprobación de formato; `"0"` tiene un formato válido aunque `getCheckDigit("0")` lance un error.
+Comprueba si un identificador usa una sintaxis admitida y respeta ambos límites de longitud. `"0"` tiene un formato válido y `getCheckDigit("0")` lanza un error.
 
 ```js
 validateRutIdFormat("12345678"); // true
@@ -169,7 +175,7 @@ validateRutCheckDigitFormat("10"); // false
 
 ## Formatos admitidos
 
-Los identificadores de RUT pueden escribirse sin separadores o agruparse de forma coherente con puntos o comas. Se aceptan ceros iniciales y se eliminan antes de calcular el dígito verificador.
+Los identificadores de RUT pueden escribirse sin separadores o agruparse de forma coherente con puntos o comas. Los RUT completos y los identificadores admiten espacios en los extremos. La entrada original admite hasta 64 caracteres según `length` de JavaScript, incluidos espacios, ceros iniciales y separadores. El identificador puede tener hasta 9 dígitos significativos tras quitar los separadores y los ceros iniciales.
 
 ```text
 12345678
@@ -213,9 +219,10 @@ npm run test-coverage
 npm run build
 npm run smoke-test
 npm run package-check
+npm run audit
 ```
 
-`npm run check` también verifica la lista exacta de archivos que se publicarían. Antes de preparar una publicación, ejecuta `npm audit --audit-level=low`. La integración continua genera el tarball una vez con Node.js 24 y luego instala y prueba ese mismo artefacto, incluidas sus declaraciones de TypeScript, en Node.js 16.14, 18, 20, 22, 24 y 26. También importa y ejecuta ese artefacto en un navegador real sin interfaz. La publicación y el etiquetado siguen siendo pasos manuales.
+`npm run check` también verifica la lista exacta de archivos que se publicarían. Publicar desde el repositorio ejecuta automáticamente `npm run check` y `npm run audit`. La integración continua ejecuta ambos comandos, genera el tarball una vez con Node.js 24 y luego instala y prueba ese mismo artefacto, incluidas sus declaraciones de TypeScript, en Node.js 16.14, 18, 20, 22, 24 y 26. También importa y ejecuta ese artefacto en un navegador real sin interfaz. La publicación y el etiquetado siguen siendo pasos manuales.
 
 ## Información del proyecto
 

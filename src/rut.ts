@@ -1,29 +1,26 @@
-import { validateRutFormat } from "./formats";
-import { getNormalizedRutCheckDigit, getNormalizedRutId, isZeroRutId } from "./normalizers";
-import { getCheckDigit } from "./utilities";
+import { readRutFormat } from "./formats";
+import type { RutFormatError } from "./formats";
+import { calculateCheckDigit } from "./utilities";
 
 export type ParseRutResult =
     | { ok: true; id: string; checkDigit: string; canonical: string }
-    | { ok: false; reason: "invalid_format" | "zero_id" | "invalid_check_digit" };
+    | { ok: false; reason: RutFormatError | "zero_id" | "invalid_check_digit" };
 
 export type RutFormatStyle = "dotted" | "plain";
 
-/** Validates the syntax and modulo-11 check digit, then returns the normalized RUT. */
+/** Validates the length, syntax and modulo-11 check digit, then returns the normalized RUT. */
 export const parseRut = (input: unknown): ParseRutResult => {
-    if (typeof input !== "string" || !validateRutFormat(input)) {
-        return { ok: false, reason: "invalid_format" };
+    const parts = readRutFormat(input);
+    if (typeof parts === "string") {
+        return { ok: false, reason: parts };
     }
 
-    const [rawId, rawCheckDigit] = input.split("-");
-
-    if (isZeroRutId(rawId)) {
+    const { id, checkDigit } = parts;
+    if (id === "") {
         return { ok: false, reason: "zero_id" };
     }
 
-    const id = getNormalizedRutId(rawId);
-    const checkDigit = getNormalizedRutCheckDigit(rawCheckDigit);
-
-    if (checkDigit !== getCheckDigit(id)) {
+    if (checkDigit !== calculateCheckDigit(id)) {
         return { ok: false, reason: "invalid_check_digit" };
     }
 

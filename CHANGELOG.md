@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Added `parseRut` to validate and normalize a RUT and return a specific reason for invalid input.
 - Added `formatRut` to validate and format a RUT in an explicitly selected dotted or plain style.
 
+### Changed
+
+- RUT and identifier inputs accept surrounding whitespace and are limited to 64 original characters and 9 significant identifier digits.
+
 ## [1.0.10] - 2026-09-21
 
 ### Changed

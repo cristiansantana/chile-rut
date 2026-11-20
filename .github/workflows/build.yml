@@ -27,7 +27,7 @@ jobs:
                   cache: npm
             - run: npm ci
             - run: npm run check
-            - run: npm audit --audit-level=low
+            - run: npm run audit
             - name: Pack the package
               run: |
                   mkdir -p package
@@ -118,4 +118,10 @@ jobs:
                   cd "$consumer_dir"
                   npm init --yes
                   npm install --ignore-scripts --no-audit --no-fund "$GITHUB_WORKSPACE"/package/*.tgz
-                  node "$GITHUB_WORKSPACE"/test/browser-runtime-consumer.mjs "$consumer_dir"
+
+                  browser_test_dir="${RUNNER_TEMP}/chile-rut browser test"
+                  mkdir -p "$browser_test_dir"
+                  cp "$GITHUB_WORKSPACE/test/browser-runtime-consumer.mjs" \
+                     "$GITHUB_WORKSPACE/test/browser-runtime-consumer.html" \
+                     "$browser_test_dir/"
+                  node "$browser_test_dir/browser-runtime-consumer.mjs" "$consumer_dir"
