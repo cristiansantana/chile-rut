@@ -8,13 +8,14 @@ describe("getCheckDigit", () => {
         ["00012345678", "5"],
         ["00.012.345.678", "5"],
         ["0,012,345,678", "5"],
+        [" 000.123.456.789".padEnd(64), "2"],
         ["6", "K"],
         ["14", "0"],
     ])("calculates the check digit for %s", (rutId, expected) => {
         expect(getCheckDigit(rutId)).toBe(expected);
     });
 
-    test.each(["", "a", "12.34.567", "12.345,678", "0", "000", "0.000"])(
+    test.each(["", "a", "12.34.567", "12.345,678", "0", "000", "0.000", "1234567890", "12345678".padStart(65, "0")])(
         "throws a normalized error for invalid identifier %p",
         (rutId) => {
             expect(() => getCheckDigit(rutId)).toThrow("RUT ID has an invalid format");
@@ -81,6 +82,16 @@ describe("format validators", () => {
         expect(validateRutIdFormat(value as string)).toBe(false);
         expect(validateRutCheckDigitFormat(value as string)).toBe(false);
     });
+
+    test("applies both length limits to format validation", () => {
+        expect(validateRutFormat(" 000.123.456.789-0".padEnd(64))).toBe(true);
+        expect(validateRutFormat("12345678-5".padEnd(65))).toBe(false);
+        expect(validateRutFormat("1.234.567.890-3")).toBe(false);
+
+        expect(validateRutIdFormat(" 000.123.456.789".padEnd(64))).toBe(true);
+        expect(validateRutIdFormat("12345678".padEnd(65))).toBe(false);
+        expect(validateRutIdFormat("1.234.567.890")).toBe(false);
+    });
 });
 
 describe("validateRut", () => {
@@ -91,6 +102,7 @@ describe("validateRut", () => {
         "00012345678-5",
         "0.012.345.678-5",
         "0,012,345,678-5",
+        " 0.123.456.789-2 ",
         "6-K",
         "6-k",
         "14-0",
@@ -115,5 +127,9 @@ describe("validateRut", () => {
 
     test.each([undefined, null, 12345678, {}, []] as unknown[])("returns false for non-string value %p", (value) => {
         expect(validateRut(value as string)).toBe(false);
+    });
+
+    test.each(["1234567890-3", "12345678-5".padEnd(65)])("rejects a RUT outside the length limits", (rut) => {
+        expect(validateRut(rut)).toBe(false);
     });
 });

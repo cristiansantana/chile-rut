@@ -1,39 +1,36 @@
 import { INVALID_RUT_ID_MESSAGE } from "./errors";
-import { validateRutIdFormat } from "./formats";
-import { getNormalizedRutId } from "./normalizers";
+import { readRutIdFormat } from "./formats";
+
+export const calculateCheckDigit = (id: string) => {
+    let sum = 0;
+
+    for (let offset = 0; offset < id.length; offset++) {
+        const digit = Number(id[id.length - 1 - offset]);
+        const factor = 2 + (offset % 6);
+        sum += digit * factor;
+    }
+
+    const remainder = sum % 11;
+    if (remainder === 0) {
+        return "0";
+    }
+    if (remainder === 1) {
+        return "K";
+    }
+
+    return String(11 - remainder);
+};
 
 /**
  * Calculates the modulo-11 check digit for a supported RUT identifier.
  *
- * @throws When the identifier has an invalid format or consists only of zeros.
+ * @throws When the identifier has an invalid format, exceeds either length limit, or consists only of zeros.
  */
 export const getCheckDigit = (rutId: string) => {
-    if (!validateRutIdFormat(rutId)) {
+    const id = readRutIdFormat(rutId);
+    if (id === null || id === "") {
         throw new Error(INVALID_RUT_ID_MESSAGE);
     }
 
-    const normalizedRutId = getNormalizedRutId(rutId);
-
-    const backwardsRut = normalizedRutId.split("").reverse();
-
-    const factors = [2, 3, 4, 5, 6, 7];
-
-    const sum = backwardsRut.reduce((previous, current, index) => {
-        const factorIndex = (factors.length + index) % factors.length;
-        return previous + parseInt(current) * factors[factorIndex];
-    }, 0);
-
-    const quotient = Math.floor(sum / 11);
-    const subtrahend1 = quotient * 11;
-    const subtrahend2 = Math.abs(sum - subtrahend1);
-    const digit = 11 - subtrahend2;
-
-    if (digit === 11) {
-        return "0";
-    }
-    if (digit === 10) {
-        return "K";
-    }
-
-    return digit.toFixed(0);
+    return calculateCheckDigit(id);
 };

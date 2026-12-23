@@ -6,6 +6,8 @@ on:
         branches: [main]
     pull_request:
         branches: [main]
+    release:
+        types: [published]
 
 permissions:
     contents: read
@@ -21,20 +23,20 @@ jobs:
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - name: Use Node.js 24
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
                   node-version: 24.x
                   cache: npm
             - run: npm ci
             - run: npm run check
-            - run: npm audit --audit-level=low
+            - run: npm run audit
             - name: Pack the package
               run: |
                   mkdir -p package
                   npm pack --json --pack-destination package > package-manifest.json
                   node test/package-contents.mjs --manifest package-manifest.json
             - name: Upload the package tarball
-              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: package-tarball
                   path: package/*.tgz
@@ -52,11 +54,11 @@ jobs:
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - name: Use Node.js ${{ matrix.node-version }}
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
                   node-version: ${{ matrix.node-version }}
             - name: Download the package tarball
-              uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
                   name: package-tarball
                   path: package
@@ -103,11 +105,11 @@ jobs:
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - name: Use Node.js 24
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
                   node-version: 24.x
             - name: Download the package tarball
-              uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
                   name: package-tarball
                   path: package
@@ -118,4 +120,57 @@ jobs:
                   cd "$consumer_dir"
                   npm init --yes
                   npm install --ignore-scripts --no-audit --no-fund "$GITHUB_WORKSPACE"/package/*.tgz
-                  node "$GITHUB_WORKSPACE"/test/browser-runtime-consumer.mjs "$consumer_dir"
+
+                  browser_test_dir="${RUNNER_TEMP}/chile-rut browser test"
+                  mkdir -p "$browser_test_dir"
+                  cp "$GITHUB_WORKSPACE/test/browser-runtime-consumer.mjs" \
+                     "$GITHUB_WORKSPACE/test/browser-runtime-consumer.html" \
+                     "$browser_test_dir/"
+                  node "$browser_test_dir/browser-runtime-consumer.mjs" "$consumer_dir"
+
+    publish:
+        if: github.event_name == 'release' && github.event.release.prerelease == false
+        needs: [runtime-compatibility, browser-compatibility]
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            id-token: write
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: 24.x
+                  registry-url: https://registry.npmjs.org
+                  package-manager-cache: false
+
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: package-tarball
+                  path: package
+
+            - name: Verify and publish the tested tarball
+              shell: bash
+              run: |
+                  git merge-base --is-ancestor HEAD origin/main || {
+                      echo "The release commit must be on main." >&2
+                      exit 1
+                  }
+
+                  set -- ./package/*.tgz
+                  [[ $# -eq 1 && -f "$1" ]] || {
+                      echo "Expected exactly one package tarball." >&2
+                      exit 1
+                  }
+
+                  version=$(tar -xOzf "$1" package/package.json |
+                      node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).version')
+                  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF_NAME" == "v$version" ]] || {
+                      echo "The release tag must match the stable package version." >&2
+                      exit 1
+                  }
+
+                  npm publish "$1" --access public --ignore-scripts

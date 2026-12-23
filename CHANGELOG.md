@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Added `parseRut` to validate and normalize a RUT and return a specific reason for invalid input.
+- Added `formatRut` to validate and format a RUT in an explicitly selected dotted or plain style.
+
+### Changed
+
+- Tightened RUT validation. Previously, identifiers could be any length. The validator now accepts up to 9 digits in the normalized identifier, with the check digit counted separately. The 9-digit limit matches the field width used in [Chile’s CMF reporting format](https://www.cmfchile.cl/sitio/seil/software-manual/fmede/formato_archivo.pdf).
+- Complete RUTs and identifiers now accept surrounding whitespace.
+- Reorganized both READMEs around a quick start, a guide to choosing a function, and an API reference.
+
+*If you store previously validated RUTs, consider revalidating them with this version.*
+
+## [1.0.10] - 2026-09-21
+
+### Changed
+
+- Added bilingual documentation and clear browser and Node.js compatibility information.
+- Added browser runtime verification for the published package in CI.
+
 ## [1.0.9] - 2026-08-23
 
 ### Fixed
